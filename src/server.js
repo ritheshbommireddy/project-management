@@ -9,7 +9,5 @@ connectDB()
     app.listen(PORT, () => {
         console.log(`Server is running on http://localhost:${PORT}`);
     });
-})
-.catch((err) => {
-    console.log('MONGODB Connection error: ',err);
 });
+
