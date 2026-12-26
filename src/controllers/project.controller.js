@@ -1,3 +1,4 @@
+const Project = require("../models/projectModel");
 const projectService = require("../services/project.service");
 
 const createProject = async (req,res) => {
@@ -44,9 +45,21 @@ const updateProject = async (req,res) => {
     }
 }
 
+const deleteProject = async (req,res) => {
+    const projectId = req.params.projectId;
+    const userId = req.user.userId;
+    try{
+        const project = await projectService.deleteProject(projectId, userId);
+        res.status(200).json(project);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
     getProjectById,
-    updateProject
+    updateProject,
+    deleteProject
 }

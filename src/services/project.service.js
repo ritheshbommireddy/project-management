@@ -18,13 +18,21 @@ const createProject = async function(name, description, owner_id){
 }
 
 const retrieveProjects = async function(ownerId){
-    const projects = await Project.find({owner: ownerId});
+    const projects = await Project.find({
+        owner: ownerId,
+        isDeleted: {$ne: true}
+    });
     return projects;
 }
 
 const getProjectById = async function(projectId, userId){
     const project = await Project.findOne({_id: projectId});
     if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
         const error = new Error('Project not found');
         error.statusCode = 404;
         throw error;
@@ -60,9 +68,20 @@ const updateProject = async function(projectId, userId, updates){
     return project;
 }
 
+const deleteProject = async function(projectId, userId){
+    const project = await getProjectById(projectId, userId);
+
+    project.isDeleted = true;
+    project.deletedAt = new Date();
+    
+    await project.save();
+    return project;
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
     getProjectById,
-    updateProject
+    updateProject,
+    deleteProject
 }
