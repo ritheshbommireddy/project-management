@@ -8,5 +8,6 @@ router.get('/:projectId', authenticate, ProjectControl.getProjectById);
 router.patch('/:projectId', authenticate, ProjectControl.updateProject);
 router.delete('/:projectId',authenticate, ProjectControl.deleteProject);
 router.post('/:projectId/members',authenticate, ProjectControl.addMember);
+router.delete('/:projectId/members/:userId',authenticate, ProjectControl.removeMember);
 
 module.exports = router;

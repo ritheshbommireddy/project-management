@@ -68,11 +68,24 @@ const addMember = async (req,res) => {
     }
 }
 
+const removeMember = async (req,res) => {
+    const projectId = req.params.projectId;
+    const requesterId = req.user.userId;
+    const userId = req.params.userId;
+    try{
+        const result = await projectService.removeMember(projectId, requesterId, userId);
+        res.status(200).json(result);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
     getProjectById,
     updateProject,
     deleteProject,
-    addMember
+    addMember,
+    removeMember
 }

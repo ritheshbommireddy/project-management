@@ -1,6 +1,7 @@
 const Project = require("../models/projectModel");
 const Membership = require("../models/projectMembershipModel");
 const User = require("../models/userModel");
+const Task = require("../models/taskModel");
 
 const createProject = async function(name, description, owner_id){
     if(!name || !name.trim()){
@@ -141,11 +142,74 @@ const addMember = async function(projectId, requesterId, userId, role){
     return newMember;
 }
 
+const removeMember = async function(projectId, requesterId, userId){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const admin = await Membership.findOne({
+            project: projectId,
+            user: requesterId,
+            role: "admin"
+        });
+        if(!admin){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+        const member = await Membership.findOne({
+            project: projectId,
+            user: userId,
+            role: "member"
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    if(project.owner.toString() === userId.toString()){
+        const error = new Error('Invalid request');
+        error.statusCode = 400;
+        throw error;
+    }
+    const user = await Membership.findOne({
+        project: projectId,
+        user: userId
+    });
+    if(!user){
+        const error = new Error('Invalid request');
+        error.statusCode = 404;
+        throw error;
+    }
+    const task = await Task.findOne({
+        project: projectId,
+        assignedTo:userId,
+        status: {$ne : "completed"}
+    });
+    if(task){
+        const error = new Error('Cannot remove member. Reassign their active tasks first');
+        error.statusCode = 400;
+        throw error;
+    }
+    await user.deleteOne();
+    return {message: 'Member removed successfully'};
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
     getProjectById,
     updateProject,
     deleteProject,
-    addMember
+    addMember,
+    removeMember
 }
