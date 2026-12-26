@@ -1,6 +1,6 @@
 const validator = require('validator');
 
-const validate =  function(user){
+const validateRegister =  function(user){
     const {name, email, password} = user;
     if(!name || !name.trim()){
         throw new Error('Name is required');
@@ -20,4 +20,20 @@ const validate =  function(user){
     return true;
 };
 
-module.exports = validate;
+const validateLogin = function(user){
+    const {email, password} = user;
+    if(!email || !password ){
+        throw new Error('Invalid Email or Password');
+    }
+    if(typeof email !== 'string' || typeof password !== 'string'){
+        throw new Error('Invalid Email or password');
+    }
+    if(!validator.isEmail(email)){
+        throw new Error('Invalid Email or Password');
+    }
+    return true;
+}
+
+module.exports = {validateRegister,
+    validateLogin
+}
