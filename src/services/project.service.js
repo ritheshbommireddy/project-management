@@ -37,8 +37,32 @@ const getProjectById = async function(projectId, userId){
     return project;
 }
 
+const updateProject = async function(projectId, userId, updates){
+    await getProjectById(projectId, userId);
+    const allowedUpdates = {};
+    if(updates.name !== undefined){
+        if(typeof updates.name !== 'string' || !updates.name.trim()){
+            const error = new Error('Name cannot be empty');
+            error.statusCode = 400;
+            throw error;
+        }
+        allowedUpdates.name = updates.name;
+    }
+    if(updates.description !== undefined){
+        allowedUpdates.description = updates.description;
+    }
+    if(Object.keys(allowedUpdates).length == 0){
+        const error = new Error('No valid fields provided for update');
+        error.statusCode = 400;
+        throw error;
+    }
+    const project = await Project.findOneAndUpdate({_id: projectId}, allowedUpdates, {new: true});
+    return project;
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
-    getProjectById
+    getProjectById,
+    updateProject
 }
