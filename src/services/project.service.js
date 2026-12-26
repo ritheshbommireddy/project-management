@@ -22,7 +22,23 @@ const retrieveProjects = async function(ownerId){
     return projects;
 }
 
+const getProjectById = async function(projectId, userId){
+    const project = await Project.findOne({_id: projectId});
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== userId.toString()){
+        const error = new Error('Unauthorized access');
+        error.statusCode = 403;
+        throw error;
+    }
+    return project;
+}
+
 module.exports = {
     createProject,
-    retrieveProjects
+    retrieveProjects,
+    getProjectById
 }

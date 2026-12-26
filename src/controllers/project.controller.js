@@ -21,7 +21,19 @@ const retrieveProjects = async (req,res) => {
     }
 }
 
+const getProjectById = async (req,res) => {
+    const projectId = req.params.projectId;
+    const userId = req.user.userId;
+    try{
+        const project = await projectService.getProjectById(projectId, userId);
+        res.status(200).json(project);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createProject,
-    retrieveProjects
+    retrieveProjects,
+    getProjectById
 }
