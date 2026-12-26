@@ -7,5 +7,6 @@ router.get('/',authenticate,ProjectControl.retrieveProjects);
 router.get('/:projectId', authenticate, ProjectControl.getProjectById);
 router.patch('/:projectId', authenticate, ProjectControl.updateProject);
 router.delete('/:projectId',authenticate, ProjectControl.deleteProject);
+router.post('/:projectId/members',authenticate, ProjectControl.addMember);
 
 module.exports = router;

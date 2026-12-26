@@ -1,4 +1,6 @@
 const Project = require("../models/projectModel");
+const Membership = require("../models/projectMembershipModel");
+const User = require("../models/userModel");
 
 const createProject = async function(name, description, owner_id){
     if(!name || !name.trim()){
@@ -11,6 +13,7 @@ const createProject = async function(name, description, owner_id){
     });
     await newProject.save();
     return {
+        id:newProject._id,
         name: newProject.name,
         description: newProject.description,
         owner: newProject.owner
@@ -78,10 +81,71 @@ const deleteProject = async function(projectId, userId){
     return project;
 }
 
+const addMember = async function(projectId, requesterId, userId, role){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            project: projectId,
+            user: requesterId,
+            role: "admin"
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const user = await User.findById(userId);
+    if(!user){
+        const error = new Error('User not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() === userId.toString()){
+        const error = new Error('Already part of the Project');
+        error.statusCode = 400;
+        throw error;
+    }
+    const member = await Membership.findOne({
+        project: projectId,
+        user: userId
+    });
+    if(member){
+        const error = new Error('Already part of the project');
+        error.statusCode = 400;
+        throw error;
+    }
+    const allowedMembers = ['admin', 'member'];
+    if(!allowedMembers.includes(role)){
+        const error = new Error('Invalid role');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const newMember = new Membership({
+        project: projectId,
+        user: userId,
+        role
+    })
+    await newMember.save();
+    return newMember;
+}
+
 module.exports = {
     createProject,
     retrieveProjects,
     getProjectById,
     updateProject,
-    deleteProject
+    deleteProject,
+    addMember
 }
