@@ -38,6 +38,22 @@ const loginUser = async function(email, password){
     }
 }
 
+const getUserById = async function(userId){
+    if(!userId){
+        throw new Error('User not found');
+    }
+    const user = await User.findOne({_id: userId});
+    if(!user){
+        throw new Error('User not found');
+    }
+    return {
+        userId : user._id,
+        name: user.name,
+        email: user.email
+    };
+}
+
 module.exports = {registerUser,
-    loginUser
+    loginUser,
+    getUserById
 }

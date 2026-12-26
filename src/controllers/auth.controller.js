@@ -26,6 +26,17 @@ const loginUser = async (req, res) => {
     }
 }
 
+const getCurrentUser = async (req,res) => {
+    const {userId} = req.user;
+    try{
+        const user = await authService.getUserById(userId);
+        res.status(200).json(user);
+    }catch(error){
+        res.status(404).json({message: error.message});
+    }
+}
+
 module.exports = {registerUser,
-    loginUser
+    loginUser,
+    getCurrentUser
 }
