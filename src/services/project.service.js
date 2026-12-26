@@ -17,6 +17,12 @@ const createProject = async function(name, description, owner_id){
     };
 }
 
+const retrieveProjects = async function(ownerId){
+    const projects = await Project.find({owner: ownerId});
+    return projects;
+}
+
 module.exports = {
-    createProject
+    createProject,
+    retrieveProjects
 }
