@@ -1,6 +1,7 @@
 const express = require('express');
 const authenticate = require('../middleware/authenticate');
 const ProjectControl = require("../controllers/project.controller");
+const TaskControl = require("../controllers/task.controller");
 const router = express.Router();
 router.post('/',authenticate, ProjectControl.createProject);
 router.get('/',authenticate,ProjectControl.retrieveProjects);
@@ -9,5 +10,6 @@ router.patch('/:projectId', authenticate, ProjectControl.updateProject);
 router.delete('/:projectId',authenticate, ProjectControl.deleteProject);
 router.post('/:projectId/members',authenticate, ProjectControl.addMember);
 router.delete('/:projectId/members/:userId',authenticate, ProjectControl.removeMember);
+router.post('/:projectId/tasks',authenticate, TaskControl.createTask);
 
 module.exports = router;
