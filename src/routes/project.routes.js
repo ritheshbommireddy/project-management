@@ -12,5 +12,7 @@ router.post('/:projectId/members',authenticate, ProjectControl.addMember);
 router.delete('/:projectId/members/:userId',authenticate, ProjectControl.removeMember);
 router.post('/:projectId/tasks',authenticate, TaskControl.createTask);
 router.get('/:projectId/tasks', authenticate, TaskControl.retrieveTasks);
+router.get('/:projectId/tasks/:taskId', authenticate, TaskControl.retrieveTaskById);
+router.patch('/:projectId/tasks/:taskId',authenticate,TaskControl.updateTask);
 
 module.exports = router;

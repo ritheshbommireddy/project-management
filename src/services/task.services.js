@@ -66,7 +66,8 @@ const createTask = async function(projectId, requesterId, task){
     const myTask = new Task({
         ...presentFields,
         title: task.title.trim(),
-        project: projectId
+        project: projectId,
+        createdBy: requesterId
     });
 
     await myTask.save();
@@ -102,7 +103,171 @@ const retrieveTasks = async function(projectId, requesterId){
     return tasks;
 }
 
+const retrieveTaskById = async function(projectId, taskId, requesterId){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            project: projectId,
+            user: requesterId
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+
+    const task = await Task.findOne({
+        _id: taskId,
+        project: projectId
+    });
+    if(!task){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    return task;
+}
+
+const updateTask = async function(projectId, taskId, requesterId, updates){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            project: projectId,
+            user: requesterId
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const task = await Task.findOne({
+        _id: taskId,
+        project: projectId
+    });
+    if(!task){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    const member = await Membership.findOne({
+        project: projectId,
+        user: requesterId,
+        role: "member"
+    });
+    if(member){
+        if(task.assignedTo?.toString() !== requesterId.toString() && task.createdBy.toString() !== requesterId.toString()){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const allowedUpdates = {};
+    if(updates.title !== undefined){
+        if(typeof updates.title === 'string' && updates.title.trim() !== ''){
+            allowedUpdates.title = updates.title;
+        }else{
+            const error = new Error('Invalid title');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+    if(updates.description !== undefined){
+        if(typeof updates.description === 'string'){
+            allowedUpdates.description = updates.description;
+        }else{
+            const error = new Error('Invalid description');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+    if(updates.assignedTo !== undefined){
+        if(updates.assignedTo === null){
+            allowedUpdates.assignedTo = updates.assignedTo;
+        }
+        else{
+            const member = await Membership.findOne({project: projectId, user: updates.assignedTo});
+            if(member || project.owner.toString() === updates.assignedTo.toString()){
+                allowedUpdates.assignedTo = updates.assignedTo;
+            }else{
+                const error = new Error('Assigned user must be a member of the project');
+                error.statusCode = 400;
+                throw error;
+            }
+        }
+    }
+    
+    if(updates.status !== undefined){
+        const allowedStatus = ['todo','in-progress','completed'];
+        if(allowedStatus.includes(updates.status)){
+            allowedUpdates.status = updates.status;
+        }else{
+            const error = new Error('Invalid status');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if(updates.priority !== undefined){
+        const allowedPriority = ['low','medium','high'];
+        if(allowedPriority.includes(updates.priority)){
+            allowedUpdates.priority = updates.priority;
+        }else{
+            const error = new Error('Invalid priority status');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if(updates.dueDate !== undefined){
+        const parsedDate = new Date(updates.dueDate);
+        if(!Number.isNaN(parsedDate.getTime())){
+            allowedUpdates.dueDate = updates.dueDate;
+        }else{
+            const error = new Error('Invalid date');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if(Object.keys(allowedUpdates).length === 0){
+        const error = new Error('No valid fields provided');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const updatedTask = await Task.findOneAndUpdate(
+        {_id:taskId, project: projectId},
+        allowedUpdates,
+        {returnDocument: 'after', runValidators: true}
+    );
+    return updatedTask;
+}
+
 module.exports = {
     createTask,
-    retrieveTasks
+    retrieveTasks,
+    retrieveTaskById,
+    updateTask
 }

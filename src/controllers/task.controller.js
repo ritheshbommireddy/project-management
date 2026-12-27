@@ -23,7 +23,33 @@ const retrieveTasks = async (req,res) => {
     }
 }
 
+const retrieveTaskById = async (req,res) => {
+    const projectId = req.params.projectId;
+    const taskId = req.params.taskId;
+    const requesterId = req.user.userId;
+    try{
+        const task = await taskService.retrieveTaskById(projectId, taskId, requesterId);
+        res.status(200).json(task);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
+const updateTask = async (req,res) => {
+    const {projectId, taskId} = req.params;
+    const requesterId = req.user.userId;
+    const updates = req.body;
+    try{
+        const updatedTask = await taskService.updateTask(projectId,taskId,requesterId,updates);
+        res.status(200).json(updatedTask);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createTask,
-    retrieveTasks
+    retrieveTasks,
+    retrieveTaskById,
+    updateTask
 }
