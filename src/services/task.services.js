@@ -73,6 +73,36 @@ const createTask = async function(projectId, requesterId, task){
     return myTask;
 }
 
+const retrieveTasks = async function(projectId, requesterId){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            project: projectId,
+            user: requesterId
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const tasks = await Task.find({
+        project: projectId
+    });
+    return tasks;
+}
+
 module.exports = {
-    createTask
+    createTask,
+    retrieveTasks
 }
