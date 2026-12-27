@@ -14,5 +14,6 @@ router.post('/:projectId/tasks',authenticate, TaskControl.createTask);
 router.get('/:projectId/tasks', authenticate, TaskControl.retrieveTasks);
 router.get('/:projectId/tasks/:taskId', authenticate, TaskControl.retrieveTaskById);
 router.patch('/:projectId/tasks/:taskId',authenticate,TaskControl.updateTask);
+router.delete('/:projectId/tasks/:taskId', authenticate, TaskControl.deleteTask);
 
 module.exports = router;

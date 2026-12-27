@@ -47,9 +47,21 @@ const updateTask = async (req,res) => {
     }
 }
 
+const deleteTask = async (req,res) => {
+    const {projectId, taskId} = req.params;
+    const requesterId = req.user.userId;
+    try{
+        const result = await taskService.deleteTask(projectId, requesterId, taskId);
+        res.status(200).json(result);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createTask,
     retrieveTasks,
     retrieveTaskById,
-    updateTask
+    updateTask,
+    deleteTask
 }

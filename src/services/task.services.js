@@ -265,9 +265,57 @@ const updateTask = async function(projectId, taskId, requesterId, updates){
     return updatedTask;
 }
 
+const deleteTask = async function(projectId, requesterId, taskId){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            project: projectId,
+            user: requesterId
+        });
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const task = await Task.findOne({
+        _id: taskId,
+        project: projectId
+    });
+    if(!task){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        const member = await Membership.findOne({
+            user: requesterId,
+            project: projectId
+        });
+        if(member?.role === 'member' && task.createdBy.toString() !== requesterId.toString()){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    await task.deleteOne();
+    return {message: 'Task deleted successfully.'};
+}
+
 module.exports = {
     createTask,
     retrieveTasks,
     retrieveTaskById,
-    updateTask
+    updateTask,
+    deleteTask
 }
