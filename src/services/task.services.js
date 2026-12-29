@@ -2,6 +2,7 @@ const Task = require('../models/taskModel');
 const Project = require("../models/projectModel");
 const Membership = require("../models/projectMembershipModel");
 const User = require("../models/userModel");
+const mongoose = require('mongoose');
 
 const createTask = async function(projectId, requesterId, task){
     const project = await Project.findById(projectId);
@@ -74,7 +75,7 @@ const createTask = async function(projectId, requesterId, task){
     return myTask;
 }
 
-const retrieveTasks = async function(projectId, requesterId){
+const retrieveTasks = async function(projectId, requesterId, filters = {}){
     const project = await Project.findById(projectId);
     if(!project){
         const error = new Error('Project not found');
@@ -97,8 +98,65 @@ const retrieveTasks = async function(projectId, requesterId){
             throw error;
         }
     }
+    const query = {};
+    if(filters.status !== undefined){
+        const allowedValues = ['todo','in-progress','completed'];
+        if(allowedValues.includes(filters.status)){
+            query.status = filters.status;
+        }else{
+            const error = new Error('Invalid status query');
+            error.statusCode = 400;
+            throw error;
+        } 
+    }
+
+    if(filters.priority !== undefined){
+        const allowedValues = ['low','medium','high'];
+        if(allowedValues.includes(filters.priority)){
+            query.priority = filters.priority;
+        }else{
+            const error = new Error('Invalid priority query');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if(filters.assignedTo !== undefined){
+        if(!mongoose.Types.ObjectId.isValid(filters.assignedTo)){
+            const error = new Error('Invalid User Id');
+            error.statusCode = 400;
+            throw error;
+        }
+        if(project.owner.toString() === filters.assignedTo.toString()){
+            query.assignedTo = filters.assignedTo;
+        }else{
+            const member = await Membership.findOne({
+                project: projectId,
+                user: filters.assignedTo
+            });
+            if(member){
+                query.assignedTo = filters.assignedTo;
+            }else{
+                const error = new Error('Invalid assigned to field');
+                error.statusCode = 400;
+                throw error;
+            }
+        }
+    }
+
+    if(filters.dueBefore !== undefined){
+        const date = new Date(filters.dueBefore);
+        if(Number.isNaN(date.getTime())){
+            const error = new Error('Invalid due date');
+            error.statusCode = 400;
+            throw error;
+        }
+        query.dueDate = {$lte: date};
+    }
+
     const tasks = await Task.find({
-        project: projectId
+        project: projectId,
+        ...query
     });
     return tasks;
 }

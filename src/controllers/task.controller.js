@@ -16,7 +16,7 @@ const retrieveTasks = async (req,res) => {
     const projectId = req.params.projectId;
     const requesterId = req.user.userId;
     try{
-        const tasks = await taskService.retrieveTasks(projectId,requesterId);
+        const tasks = await taskService.retrieveTasks(projectId,requesterId,req.query);
         res.status(200).json(tasks);
     }catch(error){
         res.status(error.statusCode || 500).json({error: error.message});
