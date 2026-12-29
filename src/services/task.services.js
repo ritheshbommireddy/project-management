@@ -665,20 +665,38 @@ const softDelete = async function(projectId, taskId, requesterId){
             }
         }
     }
-    await task.updateOne({isDeleted: true});
-    const taskActivity = new TaskActivity({
-        task: taskId,
-        project: projectId,
-        actor: requesterId,
-        action: 'task_deleted',
-        changes: {
-            isDeleted: {
-                from: false,
-                to: true
+
+    const session = await mongoose.startSession();
+    try{
+        session.startTransaction();
+
+        await task.updateOne(
+            {isDeleted: true},
+            {session}
+        );
+
+        const taskActivity = new TaskActivity({
+            task: taskId,
+            project: projectId,
+            actor: requesterId,
+            action: 'task_deleted',
+            changes: {
+                isDeleted: {
+                    from: false,
+                    to: true
+                }
             }
-        }
-    });
-    await taskActivity.save();
+        });
+        taskActivity.save({session});
+
+        await session.commitTransaction();
+
+    }catch(error){
+        await session.abortTransaction();
+        throw error;
+    }finally{
+        await session.endSession();
+    }
     return {message: 'Task deleted successfully'};
 }
 
