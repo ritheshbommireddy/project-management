@@ -15,5 +15,6 @@ router.get('/:projectId/tasks', authenticate, TaskControl.retrieveTasks);
 router.get('/:projectId/tasks/:taskId', authenticate, TaskControl.retrieveTaskById);
 router.patch('/:projectId/tasks/:taskId',authenticate,TaskControl.updateTask);
 router.delete('/:projectId/tasks/:taskId', authenticate, TaskControl.deleteTask);
-
+router.get('/:projectId/tasks/:taskId/activities',authenticate,TaskControl.retrieveTaskActivities);
+router.delete('/:projectId/tasks/:taskId/soft-delete',authenticate,TaskControl.softDelete);
 module.exports = router;

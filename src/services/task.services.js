@@ -3,6 +3,7 @@ const Project = require("../models/projectModel");
 const Membership = require("../models/projectMembershipModel");
 const User = require("../models/userModel");
 const mongoose = require('mongoose');
+const TaskActivity = require('../models/taskActivityModel');
 
 const createTask = async function(projectId, requesterId, task){
     const project = await Project.findById(projectId);
@@ -72,6 +73,24 @@ const createTask = async function(projectId, requesterId, task){
     });
 
     await myTask.save();
+
+    const newTaskActivity = new TaskActivity({
+        task: myTask._id,
+        project: projectId,
+        actor: requesterId,
+        action: 'task_created',
+        changes: {
+            title: myTask.title,
+            description: myTask.description,
+            status: myTask.status,
+            priority: myTask.priority,
+            assignedTo: myTask.assignedTo,
+            dueDate: myTask.dueDate
+        }
+    });
+
+    await newTaskActivity.save();
+
     return myTask;
 }
 
@@ -187,7 +206,8 @@ const retrieveTasks = async function(projectId, requesterId, filters = {}){
     
     const queryObject = {
         project: new mongoose.Types.ObjectId(projectId),
-        ...query
+        ...query,
+        isDeleted: false
     };
 
     let tasks;
@@ -274,7 +294,8 @@ const retrieveTaskById = async function(projectId, taskId, requesterId){
 
     const task = await Task.findOne({
         _id: taskId,
-        project: projectId
+        project: projectId,
+        isDeleted: false
     });
     if(!task){
         const error = new Error('Task not found');
@@ -309,7 +330,8 @@ const updateTask = async function(projectId, taskId, requesterId, updates){
     }
     const task = await Task.findOne({
         _id: taskId,
-        project: projectId
+        project: projectId,
+        isDeleted: false
     });
     if(!task){
         const error = new Error('Task not found');
@@ -402,15 +424,87 @@ const updateTask = async function(projectId, taskId, requesterId, updates){
         throw error;
     }
 
+    const oldTask = await Task.findOne({
+        _id: taskId, project: projectId, isDeleted: false
+    });
     const updatedTask = await Task.findOneAndUpdate(
-        {_id:taskId, project: projectId},
+        {_id:taskId, project: projectId, isDeleted: false},
         allowedUpdates,
         {returnDocument: 'after', runValidators: true}
     );
+
+    const changedFields = Object.keys(allowedUpdates);
+    
+    
+    const statusChanged = changedFields.includes('status');
+    const assignmentChanged = changedFields.includes('assignedTo');
+
+    const otherChanges = {};
+
+    const normalize = (value) => {
+        if(value instanceof mongoose.Types.ObjectId){
+            return value.toString();
+        }
+        if(value instanceof Date){
+            return value.getTime();
+        }
+        return value;
+    }
+
+    for(const field of changedFields){
+        if(field === 'status' || field === 'assignedTo') continue;
+        if(normalize(oldTask[field]) !== normalize(updatedTask[field])){
+            otherChanges[field] =  {
+                from: oldTask[field],
+                to: updatedTask[field]
+            };
+        }
+    }
+
+    const activities = [];
+
+    if(statusChanged && oldTask.status !== updatedTask.status){
+        activities.push({
+            task: taskId,
+            project: projectId,
+            actor: requesterId,
+            action: 'status_changed',
+            changes: {
+                from: oldTask.status,
+                to: updatedTask.status
+            }
+        });
+    }
+
+    if(assignmentChanged && normalize(oldTask.assignedTo) !== normalize(updatedTask.assignedTo)){
+        activities.push({
+            task: taskId,
+            project: projectId,
+            actor: requesterId,
+            action: 'assignment_changed',
+            changes: {
+                from: oldTask.assignedTo,
+                to: updatedTask.assignedTo
+            }
+        });
+    }
+
+    if(Object.keys(otherChanges).length > 0){
+        activities.push({
+            task: taskId,
+            project: projectId,
+            actor: requesterId,
+            action: 'task_updated',
+            changes: otherChanges
+        });
+    }
+
+    await TaskActivity.insertMany(activities);
+
     return updatedTask;
 }
 
-const deleteTask = async function(projectId, requesterId, taskId){
+const deleteTasks = async function(projectId, requesterId, taskId){
     const project = await Project.findById(projectId);
     if(!project){
         const error = new Error('Project not found');
@@ -435,7 +529,8 @@ const deleteTask = async function(projectId, requesterId, taskId){
     }
     const task = await Task.findOne({
         _id: taskId,
-        project: projectId
+        project: projectId,
+        isDeleted: false
     });
     if(!task){
         const error = new Error('Task not found');
@@ -457,10 +552,142 @@ const deleteTask = async function(projectId, requesterId, taskId){
     return {message: 'Task deleted successfully.'};
 }
 
+const retrieveTaskActivities = async function(projectId, taskId, requesterId, query){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    const member = await Membership.findOne({
+        project: projectId,
+        user: requesterId
+    });
+    if(project.owner.toString() !== requesterId.toString()){
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+
+    const page = (query.page !== undefined) ? Number(query.page): 1;
+    const limit = (query.limit !== undefined) ? Number(query.limit) : 10;
+
+    if(!Number.isInteger(page) || page <= 0 || !Number.isInteger(limit) || limit <= 0){
+        const error = new Error('Invalid page or limit');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const skip = (page - 1)*limit;
+
+    const task = await Task.findOne({
+        _id: taskId,
+        project: projectId
+    });
+    if(!task){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    const taskActivity = await TaskActivity.find({
+        task: taskId,
+        project: projectId
+    }).sort({createdAt: -1}).skip(skip).limit(limit);
+
+    const totalActivities = await TaskActivity.countDocuments({
+        task: taskId,
+        project: projectId
+    });
+
+    const totalpage = Math.ceil(totalActivities/limit);
+
+    return {
+        activities: taskActivity,
+        pagination: {
+            totalActivities,
+            currentPage: page,
+            totalPages: totalpage,
+            limit
+        }
+    }
+}
+
+const softDelete = async function(projectId, taskId, requesterId){
+    const project = await Project.findById(projectId);
+    if(!project){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.isDeleted === true){
+        const error = new Error('Project not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    const member = await Membership.findOne({
+        project: projectId,
+        user: requesterId
+    });
+    if(project.owner.toString() !== requesterId.toString()){
+        if(!member){
+            const error = new Error('Unauthorized access');
+            error.statusCode = 403;
+            throw error;
+        }
+    }
+    const task = await Task.findOne({
+        project: projectId,
+        _id: taskId
+    });
+    if(!task){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(task.isDeleted === true){
+        const error = new Error('Task not found');
+        error.statusCode = 404;
+        throw error;
+    }
+    if(project.owner.toString() !== requesterId.toString()){
+        if(member.role === 'member'){
+            if(task.createdBy.toString() !== requesterId.toString() && task.assignedTo?.toString() !== requesterId.toString()){
+                const error = new Error('Unauthorized access');
+                error.statusCode = 403;
+                throw error;
+            }
+        }
+    }
+    await task.updateOne({isDeleted: true});
+    const taskActivity = new TaskActivity({
+        task: taskId,
+        project: projectId,
+        actor: requesterId,
+        action: 'task_deleted',
+        changes: {
+            isDeleted: {
+                from: false,
+                to: true
+            }
+        }
+    });
+    await taskActivity.save();
+    return {message: 'Task deleted successfully'};
+}
+
 module.exports = {
     createTask,
     retrieveTasks,
     retrieveTaskById,
     updateTask,
-    deleteTask
+    softDelete,
+    retrieveTaskActivities,
+    deleteTasks
 }

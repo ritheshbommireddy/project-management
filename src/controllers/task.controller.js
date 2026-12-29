@@ -58,10 +58,34 @@ const deleteTask = async (req,res) => {
     }
 }
 
+const retrieveTaskActivities = async (req,res) => {
+    const {projectId, taskId} = req.params;
+    const requesterId = req.user.userId;
+    try{
+        const taskactivities = await taskService.retrieveTaskActivities(projectId,taskId,requesterId, req.query);
+        res.status(200).json(taskactivities);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
+const softDelete = async (req,res) => {
+    const {projectId, taskId} = req.params;
+    const requesterId = req.user.userId;
+    try{
+        const result = await taskService.softDelete(projectId,taskId, requesterId);
+        res.status(200).json(result);
+    }catch(error){
+        res.status(error.statusCode || 500).json({error: error.message});
+    }
+}
+
 module.exports = {
     createTask,
     retrieveTasks,
     retrieveTaskById,
     updateTask,
-    deleteTask
+    deleteTask,
+    retrieveTaskActivities,
+    softDelete
 }
