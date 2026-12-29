@@ -165,17 +165,79 @@ const retrieveTasks = async function(projectId, requesterId, filters = {}){
 
     const skip = (page-1)*limit;
 
-    const tasks = await Task.find({
-        project: projectId,
-        ...query
-    }).sort({createdAt: -1, _id: -1}).skip(skip).limit(limit);
+    const allowedSortFields = ['createdAt', 'dueDate','priority','title'];
+    const allowedOrders = ['asc','desc'];
 
-    const totalTasks = await Task.countDocuments({
-        project: projectId,
-        ...query
-    });
+    const sortBy = filters.sortBy ?? 'createdAt';
+    const order = filters.order ?? 'desc';
 
-    const totalPages = Math.ceil(totalTasks/limit);
+    if(!allowedSortFields.includes(sortBy)){
+        const error = new Error(`Invalid sortBy field. Allowed: ${allowedSortFields.join(', ')}`);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if(!allowedOrders.includes(order)){
+        const error = new Error(`Invalid order field. Allowed: ${allowedOrders.join(', ')}`);
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const sortOrder = order === 'asc' ? 1 : -1;
+    
+    const queryObject = {
+        project: new mongoose.Types.ObjectId(projectId),
+        ...query
+    };
+
+    let tasks;
+
+    if(sortBy === 'priority'){
+        tasks = await Task.aggregate([
+            {
+                $match: queryObject
+            },
+            {
+                $addFields: {
+                    priorityWeight: {
+                        $switch: {
+                            branches: [
+                                {case: {$eq: ['$priority', 'low']}, then: 1},
+                                {case: {$eq: ['$priority', 'medium']}, then: 2},
+                                {case: {$eq: ['$priority', 'high']}, then: 3}
+                            ],
+                            default: 4
+                        }
+                    }
+                }
+            },
+            {
+                $sort: {
+                    priorityWeight: sortOrder,
+                    createdAt: -1,
+                    _id: -1
+                }
+            },
+            {$skip: skip},
+            {$limit: limit},
+            {
+                $project:{
+                    priorityWeight: 0
+                }
+            }
+        ]);
+    }else{
+        tasks = await Task.find(queryObject)
+            .sort({
+                [sortBy]: sortOrder,
+                _id: -1
+            })
+            .skip(skip)
+            .limit(limit);
+    }
+
+    const totalTasks = await Task.countDocuments(queryObject);
+    const totalPages = Math.ceil(totalTasks/ limit);
 
     return {
         tasks,
