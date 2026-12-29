@@ -154,11 +154,36 @@ const retrieveTasks = async function(projectId, requesterId, filters = {}){
         query.dueDate = {$lte: date};
     }
 
+    const page = (filters.page !== undefined) ? Number(filters.page) : 1;
+    const limit = (filters.limit !== undefined) ? Number(filters.limit) : 10;
+
+    if(!Number.isInteger(page) || page <= 0 || !Number.isInteger(limit) ||limit <= 0){
+        const error = new Error('Invalid page or limit');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const skip = (page-1)*limit;
+
     const tasks = await Task.find({
         project: projectId,
         ...query
+    }).sort({createdAt: -1, _id: -1}).skip(skip).limit(limit);
+
+    const totalTasks = await Task.countDocuments({
+        project: projectId,
+        ...query
     });
-    return tasks;
+
+    const totalPages = Math.ceil(totalTasks/limit);
+
+    return {
+        tasks,
+        currentPage: page,
+        limit,
+        totalTasks,
+        totalPages
+    };
 }
 
 const retrieveTaskById = async function(projectId, taskId, requesterId){
